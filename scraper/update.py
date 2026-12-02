@@ -393,6 +393,13 @@ def main():
 
     roster = scrape_nwu_roster()
     match_athletes(roster, scrape_tfrrs_rosters(), overrides)
+    # TFRRS team rosters only list athletes active in the selected season, so keep
+    # matches from the last run for anyone who has dropped off it.
+    previous_ids = {a["name"]: a.get("tfrrs_id")
+                    for a in load_json("athletes.json").get("athletes", [])}
+    for a in roster:
+        if not a["tfrrs_id"] and a["name"] not in overrides and previous_ids.get(a["name"]):
+            a["tfrrs_id"] = previous_ids[a["name"]]
 
     for i, a in enumerate(roster, 1):
         if a["tfrrs_id"]:
