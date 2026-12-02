@@ -2,11 +2,12 @@ name: Update PRs
 
 on:
   schedule:
-    # 3:00am Central on Monday and Tuesday mornings (Sunday night / Monday night),
-    # after weekend meet results are posted to TFRRS. GitHub cron is UTC-only, so
-    # fire at both 08:00 UTC (3am CDT) and 09:00 UTC (3am CST) and let the guard
-    # below skip the wrong one. Use "Run workflow" in Actions for an extra refresh.
-    - cron: "0 8,9 * * 1,2"
+    # ~3:00am Central on Monday and Tuesday mornings (Sunday night / Monday night),
+    # after weekend meet results are posted to TFRRS. GitHub cron is UTC-only:
+    # 09:00 UTC is 3am CST (4am CDT in summer). GitHub often starts scheduled jobs
+    # hours late, so the job runs whenever it starts rather than checking the hour.
+    # Use "Run workflow" in Actions for an extra refresh.
+    - cron: "0 9 * * 1,2"
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -26,14 +27,10 @@ jobs:
     outputs:
       skip: ${{ steps.guard.outputs.skip }}
     steps:
-      - name: Only scrape at 3am Central (or when run by hand)
+      - name: Scrape on schedule or manual run; a code push only redeploys
         id: guard
         run: |
-          hour=$(TZ=America/Chicago date +%H)
           if [ "${{ github.event_name }}" = "push" ]; then
-            echo "scrape=false" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "schedule" ] && [ "$hour" != "03" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "scrape=false" >> "$GITHUB_OUTPUT"
           else
             echo "scrape=true" >> "$GITHUB_OUTPUT"
