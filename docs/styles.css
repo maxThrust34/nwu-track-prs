@@ -63,6 +63,12 @@ h1 { font-size: 18px; margin: 0; }
 .latest .more { display: block; width: 100%; padding: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
 .school { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); margin-left: 6px; vertical-align: 1px; }
 
+/* school records */
+td.alt { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+td.yr-col { color: var(--ink-2); font-variant-numeric: tabular-nums; width: 48px; text-align: right; }
+.badge.new { background: var(--gold-soft); color: var(--ink); }
+tr.current .name { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+
 /* event jump nav */
 .event-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .event-jump a { text-decoration: none; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }

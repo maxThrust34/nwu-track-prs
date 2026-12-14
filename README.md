@@ -6,6 +6,7 @@ A static site with every current Nebraska Wesleyan track athlete's college PRs, 
 - **Athletes tab**: the full roster. Click anyone to see every PR, their season bests and every result, with each PR race flagged. Freshmen show "first race pending" until their first meet.
 - **Conference Top 10 tab**: the top 10 in every event from TFRRS's American Rivers Conference performance lists. A dropdown picks the season and indoor or outdoor; past seasons are archived and kept. NWU athletes are highlighted, NWU athletes outside the top 10 are listed with their conference rank, and clicking an NWU row opens that athlete's profile.
 - **National Top 25 tab**: NCAA D-III qualifying lists from TFRRS, with the same season dropdown and archive. NWU marks are highlighted, and NWU athletes ranked below 25th are listed under each event.
+- **School Records tab**: NWU's all-time top 10 in every indoor and outdoor event, from the official record board documents on nwusports.com (History and Records page). Marks current athletes set after the board's last update are merged in from TFRRS and tagged NEW, and current athletes on the list are clickable.
 - **Search bar**: type your name to jump to your profile. It also filters every tab.
 
 ## How data updates
@@ -15,8 +16,9 @@ A static site with every current Nebraska Wesleyan track athlete's college PRs, 
 2. It matches each athlete to their TFRRS profile through the NWU TFRRS team pages (TF + XC).
 3. It downloads each athlete's full TFRRS season history.
 4. It downloads the newest NCAA D-III and American Rivers Conference indoor and outdoor lists.
+5. It downloads NWU's all-time top 10 record boards and merges in newer marks (`scraper/records.py`).
 
-It writes `docs/data/athletes.json`, `docs/data/conference.json` and `docs/data/national.json`.
+It writes `docs/data/athletes.json`, `docs/data/conference.json`, `docs/data/national.json` and `docs/data/records.json`.
 
 `.github/workflows/update.yml` runs it at 3:00am Central every Monday and Tuesday morning (Sunday night and Monday night) on GitHub, commits any new data and republishes the site. You can also start it by hand from the Actions tab ("Run workflow"). With GitHub Pages serving `docs/`, the site updates on its own after every meet.
 

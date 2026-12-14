@@ -1,6 +1,6 @@
 // NWU Track PRs — renders docs/data/*.json (written by scraper/update.py)
-const state = { tab: "events", gender: "m", stype: "outdoor", scope: "all", q: "", list: {}, latestAll: false };
-let ATHLETES = [], LISTS = { national: { lists: {} }, conference: { lists: {} } };
+const state = { tab: "events", gender: "m", stype: "outdoor", rtype: "indoor", scope: "all", q: "", list: {}, latestAll: false };
+let ATHLETES = [], LISTS = { national: { lists: {} }, conference: { lists: {} } }, RECORDS = null;
 
 const today = new Date();
 // academic season, Aug–Jul (matches scraper/update.py; overwritten by the data file)
@@ -28,7 +28,7 @@ function eventRank(e) {
 function shortEvent(e) {
   return e
     .replace(/^(\d[\d,]*) Meters$/, "$1m")
-    .replace(/^(\d+) Meter Hurdles$/, "$1mH").replace(/^(\d+) Hurdles$/, "$1mH")
+    .replace(/^(\d+) Meter (High )?Hurdles$/, "$1mH").replace(/^(\d+) Hurdles$/, "$1mH")
     .replace(/^3000 Steeplechase$/, "3000m Steeple")
     .replace(/^4 x (\d+) Relay$/, "4x$1");
 }
@@ -244,15 +244,54 @@ function openProfile(a) {
   d.querySelector(".close").onclick = () => d.close();
 }
 
+// NWU all-time top 10: the official record board, plus newer marks from TFRRS
+const nameKey = (s) => {
+  const p = s.toLowerCase().replace(/-/g, " ").replace(/[^a-z ]/g, "").split(/\s+/).filter(Boolean);
+  return p.length ? p[0].slice(0, 3) + "|" + p[p.length - 1] : "";
+};
+function renderRecords() {
+  const el = document.getElementById("records"), jump = document.getElementById("records-jump");
+  const board = RECORDS?.boards?.[state.rtype];
+  if (!board) { el.innerHTML = '<div class="empty">School records not loaded yet.</div>'; jump.innerHTML = ""; return; }
+  const asOf = fmtDate(board.as_of);
+  document.getElementById("records-note").innerHTML =
+    `Nebraska Wesleyan all-time top 10, ${state.rtype}. From NWU's official <a href="${esc(RECORDS.page)}" target="_blank" rel="noopener">record board</a> (updated ${asOf}). ` +
+    `Marks tagged <span class="badge new">NEW</span> were set after that, pulled from TFRRS; they become official when NWU updates its board.` +
+    (state.rtype === "outdoor" ? " Wind-aided marks of 4.0 m/s and above don't count." : "");
+  const byKey = {};
+  for (const a of ATHLETES) if (a.gender === state.gender) byKey[nameKey(a.name)] = a;
+  const evs = board.events.filter((e) => e.gender === state.gender);
+  const q = state.q.toLowerCase().trim();
+  jump.innerHTML = evs.map((e) => `<a href="#rec-${slug(e.event)}">${esc(shortEvent(e.event))}${e.entries.some((x) => x.new) ? " ★" : ""}</a>`).join("");
+  el.innerHTML = evs.map((e) => {
+    const rows = e.entries.filter((x) => !q || x.name.toLowerCase().includes(q));
+    if (q && !rows.length) return "";
+    return `<article class="card" id="rec-${slug(e.event)}">
+      <h2>${esc(shortEvent(e.event))} <small>${e.entries.some((x) => x.new) ? "new mark this season" : ""}</small></h2>
+      <table><tbody>${rows.map((x) => {
+        const me = !e.relay && byKey[nameKey(x.name)];
+        const tip = x.new ? `${x.meet} · ${fmtDate(x.date)}${x.previous ? ` (was ${x.previous})` : ""}` : "";
+        return `<tr class="${me ? "click current" : ""} ${me && isMe(me) ? "me" : ""}" ${me ? `data-id="${me._i}"` : ""}>
+          <td class="rank">${x.place}</td>
+          <td><span class="name">${esc(x.name)}</span>${x.new ? ` <span class="badge new" title="${esc(tip)}">NEW</span>` : ""}
+            ${x.new ? `<br><small class="yr">${esc(tip)}</small>` : ""}</td>
+          <td class="mark">${esc(x.mark)}${x.alt ? ` <small class="yr">(${esc(x.alt)})</small>` : ""}</td>
+          <td class="yr-col">${esc(x.year)}</td></tr>`;
+      }).join("")}</tbody></table></article>`;
+  }).join("") || `<div class="empty">No record-board entries match “${esc(state.q)}”.</div>`;
+}
+
 // ---------------------------------------------------------------- wiring
 function render() {
-  for (const v of ["events", "athletes", "conference", "national"]) document.getElementById("view-" + v).hidden = state.tab !== v;
+  for (const v of ["events", "athletes", "conference", "national", "records"]) document.getElementById("view-" + v).hidden = state.tab !== v;
+  document.getElementById("rtype").hidden = state.tab !== "records";
   document.getElementById("stype").hidden = state.tab !== "events";
   document.getElementById("scope").hidden = state.tab !== "events";
   document.getElementById("natlist").hidden = !(state.tab in SECTIONS);
   if (state.tab === "events") { renderLatest(); renderEvents(); }
   if (state.tab === "athletes") renderAthletes();
   if (state.tab in SECTIONS) renderList(state.tab);
+  if (state.tab === "records") renderRecords();
 }
 
 function segment(id, key) {
@@ -309,7 +348,7 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
   render();
 }));
-segment("gender", "gender"); segment("stype", "stype");
+segment("gender", "gender"); segment("stype", "stype"); segment("rtype", "rtype");
 document.getElementById("scope").addEventListener("change", (e) => { state.scope = e.target.value; render(); });
 document.getElementById("natlist").addEventListener("change", (e) => { state.list[state.tab] = e.target.value; render(); });
 setupSearch();
@@ -318,11 +357,15 @@ setupSearch();
 const m = today.getMonth();
 state.stype = m >= 7 && m <= 10 ? "xc" : m === 11 || m <= 2 ? "indoor" : "outdoor";
 document.querySelectorAll("#stype button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.stype));
+state.rtype = m >= 2 && m <= 7 ? "outdoor" : "indoor";
+document.querySelectorAll("#rtype button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.rtype));
 
 Promise.all([
   fetch("data/athletes.json").then((r) => r.json()),
   ...Object.values(SECTIONS).map((s) => fetch(s.file).then((r) => r.json()).catch(() => ({ lists: {} }))),
-]).then(([ath, nat, conf]) => {
+  fetch("data/records.json").then((r) => r.json()).catch(() => null),
+]).then(([ath, nat, conf, rec]) => {
+  RECORDS = rec;
   ATHLETES = ath.athletes.map((a, i) => ({ ...a, _i: i }));
   ATHLETES.forEach(markPRs);
   if (ath.season) SEASON = ath.season;

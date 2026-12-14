@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pull the current NWU track roster, every athlete's TFRRS history, and the
-latest NCAA D-III national + American Rivers conference lists. Writes JSON into docs/data/.
+latest NCAA D-III national + American Rivers conference lists, and NWU all-time top 10s. Writes JSON into docs/data/.
 
 Standard library only so it runs anywhere (laptop, GitHub Actions).
 
@@ -17,6 +17,8 @@ import sys
 import time
 import unicodedata
 import urllib.request
+
+import records
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "data")
@@ -273,6 +275,12 @@ def scrape_athlete(aid, team="Nebraska Wesleyan"):
             wind = float(wind.group(1)) if wind else None
             date_text = text(row.split('panel-heading-normal-text">')[-1])
             stype, acad = season_info(season)
+            date = parse_date(date_text)
+            if date:
+                # TFRRS labels indoor seasons by calendar year, so December meets land in
+                # the previous season's label; the meet date gives the real season.
+                y = int(date[:4]) if int(date[5:7]) >= 8 else int(date[:4]) - 1
+                acad = f"{y}-{str(y + 1)[2:]}"
             kind = event_kind(event)
             results.append({
                 "season": season, "type": stype, "acad": acad, "team": team,
@@ -282,7 +290,7 @@ def scrape_athlete(aid, team="Nebraska Wesleyan"):
                 "aided": bool(wind is not None and wind > 2.0 and WIND_EVENTS.match(event)),
                 "relay": " x " in event.lower() or "relay" in event.lower(),
                 "meet": meet, "meet_url": meet_url, "result_url": res_url,
-                "date": parse_date(date_text), "date_text": date_text,
+                "date": date, "date_text": date_text,
             })
     return {
         "tfrrs_name": text(name.group(1)) if name else "",
@@ -440,7 +448,15 @@ def main():
             lists[key].update({"season": key.split()[0], "kind": key.split()[1]})
         sections[section] = lists
 
+    # NWU all-time top 10 (official record boards + newer TFRRS marks)
+    saved_records = load_json("records.json").get("boards", {})
+    record_boards = records.scrape_records(fetch, UA, roster, saved_records)
+
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    if record_boards:
+        with open(os.path.join(OUT, "records.json"), "w") as f:
+            json.dump({"updated": now, "page": records.HISTORY_PAGE, "boards": record_boards},
+                      f, separators=(",", ":"))
     with open(os.path.join(OUT, "athletes.json"), "w") as f:
         json.dump({"updated": now, "season": season, "athletes": roster}, f, separators=(",", ":"))
     for section, lists in sections.items():
